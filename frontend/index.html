@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Abugida AI Identifier</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans flex flex-col justify-between">
+
+    <header class="bg-indigo-600 text-white py-6 shadow-md">
+        <div class="container mx-auto px-4 text-center">
+            <h1 class="text-3xl font-bold tracking-wide">Abugida AI Identifier</h1>
+            <p class="text-indigo-200 mt-2">Identifikasi Bunyi Karakter Aksara dengan Mudah</p>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-10 max-w-2xl flex-grow">
+        <div class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100">
+            
+            <div class="mb-6">
+                <label class="block text-gray-700 text-sm font-semibold mb-2">Upload Gambar Karakter</label>
+                <div id="dropzone" class="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center cursor-pointer hover:border-indigo-500 transition">
+                    <input type="file" id="fileInput" class="hidden" accept="image/*">
+                    <div id="dropzoneText" class="space-y-2">
+                        <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
+                            <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <p class="text-gray-600 text-sm">Klik untuk memilih gambar atau drag & drop di sini</p>
+                        <p class="text-xs text-gray-400">PNG, JPG, JPEG up to 5MB</p>
+                    </div>
+                    <img id="previewImage" class="hidden mx-auto max-h-48 rounded-lg shadow-sm" src="#" alt="Preview">
+                </div>
+            </div>
+
+            <button id="btnSubmit" class="w-full bg-indigo-600 text-white font-medium py-3 px-4 rounded-xl hover:bg-indigo-700 transition disabled:bg-gray-400" disabled>
+                Identifikasi Karakter
+            </button>
+
+            <div id="loading" class="hidden mt-6 text-center">
+                <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+                <p class="text-sm text-gray-500 mt-2">Sedang dianalisis oleh Gemini AI...</p>
+            </div>
+
+            <div id="resultCard" class="hidden mt-8 border border-green-100 bg-green-50 p-6 rounded-xl">
+                <h3 class="text-lg font-bold text-green-800 mb-4 flex items-center">
+                    ✨ Hasil Identifikasi
+                </h3>
+                <div class="space-y-3 text-sm text-gray-700">
+                    <div>
+                        <span class="font-semibold text-gray-500">Karakter Terdeteksi:</span>
+                        <p id="resKarakter" class="text-lg font-bold text-gray-900 mt-0.5">-</p>
+                    </div>
+                    <div>
+                        <span class="font-semibold text-gray-500">Bunyi Pengucapan:</span>
+                        <p id="resBunyi" class="text-2xl font-black text-indigo-700 mt-0.5">-</p>
+                    </div>
+                    <div>
+                        <span class="font-semibold text-gray-500">Deskripsi:</span>
+                        <p id="resDeskripsi" class="text-gray-600 mt-0.5">-</p>
+                    </div>
+                    <div>
+                        <span class="font-semibold text-gray-500">Akurasi AI:</span>
+                        <p id="resAkurasi" class="inline-block bg-white px-2 py-0.5 rounded text-xs border border-gray-200 font-mono font-bold text-gray-700 mt-0.5">-</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <footer class="bg-gray-800 text-gray-400 py-4 text-center text-xs">
+        &copy; 2026 Fullstack ML Project - Powered by Gemini API
+    </footer>
+
+    <script>
+        const dropzone = document.getElementById('dropzone');
+        const fileInput = document.getElementById('fileInput');
+        const previewImage = document.getElementById('previewImage');
+        const dropzoneText = document.getElementById('dropzoneText');
+        const btnSubmit = document.getElementById('btnSubmit');
+        const loading = document.getElementById('loading');
+        const resultCard = document.getElementById('resultCard');
+
+        // URL API Backend (Sesuai port FastAPI uvicorn)
+        const BACKEND_URL = 'http://127.0.0.1:8000/predict';
+
+        // Trigger file explorer saat dropzone diklik
+        dropzone.addEventListener('click', () => fileInput.click());
+
+        // Handle file saat terpilih
+        fileInput.addEventListener('change', function() {
+            handleFile(this.files[0]);
+        });
+
+        // Drag & Drop event handlers
+        dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('border-indigo-500'); });
+        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('border-indigo-500'));
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('border-indigo-500');
+            if(e.dataTransfer.files.length > 0) {
+                fileInput.files = e.dataTransfer.files;
+                handleFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        function handleFile(file) {
+            if (file && file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    previewImage.src = e.target.result;
+                    previewImage.classList.remove('hidden');
+                    dropzoneText.classList.add('hidden');
+                    btnSubmit.disabled = false;
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // Send data ke backend FastAPI
+        btnSubmit.addEventListener('click', async () => {
+            const file = fileInput.files[0];
+            if(!file) return;
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            // UI State saat loading
+            loading.classList.remove('hidden');
+            resultCard.classList.add('hidden');
+            btnSubmit.disabled = true;
+
+            try {
+                const response = await fetch(BACKEND_URL, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if(!response.ok) {
+                    throw new Error('Gagal memproses gambar ke server.');
+                }
+
+                const data = await response.json();
+
+                // Isi data ke card hasil
+                document.getElementById('resKarakter').innerText = data.karakter_terdeteksi || '-';
+                document.getElementById('resBunyi').innerText = data.bunyi || '-';
+                document.getElementById('resDeskripsi').innerText = data.deskripsi || '-';
+                document.getElementById('resAkurasi').innerText = `${Math.round((data.tingkat_kepercayaan || 0) * 100)}%`;
+
+                resultCard.classList.remove('hidden');
+            } catch (error) {
+                alert('Error: ' + error.message);
+            } finally {
+                loading.classList.add('hidden');
+                btnSubmit.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
